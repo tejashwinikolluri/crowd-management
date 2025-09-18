@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Somnath Crowd Management</title>
+
+  <!-- PWA Manifest (inlined as JSON) -->
+  <link rel="manifest" href="data:application/manifest+json,{
+    'name':'Somnath Crowd Management',
+    'short_name':'Somnath App',
+    'start_url':'./index.html',
+    'display':'standalone',
+    'background_color':'#f6f8fb',
+    'theme_color':'#0b5cff',
+    'icons':[{'src':'https://via.placeholder.com/192','sizes':'192x192','type':'image/png'},{'src':'https://via.placeholder.com/512','sizes':'512x512','type':'image/png'}]
+  }">
+
+  <meta name="theme-color" content="#0b5cff">
+
+  <style>
+    body{margin:0;font-family:Inter,system-ui;background:#f6f8fb;color:#0b2447}
+    header{padding:12px;background:#0b5cff;color:white;text-align:center;font-weight:600}
+    .container{padding:16px;display:grid;gap:16px}
+    .card{background:#fff;padding:12px;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,0.08)}
+    button{width:100%;padding:10px;border:0;border-radius:8px;background:#0b5cff;color:#fff;font-size:1rem;margin-top:8px}
+    input{width:100%;padding:10px;border-radius:8px;border:1px solid #ddd;margin-top:6px}
+    h2{margin-top:0}
+    .notif{padding:8px;border-radius:8px;background:#fff8e6;margin:4px 0}
+    .danger{background:#ffecec;border-left:4px solid #d9534f}
+  </style>
+</head>
+<body>
+  <header>Somnath Crowd Management</header>
+  <div class="container">
+
+    <div class="card" id="statusCard">
+      <h2>Live Status</h2>
+      <p><strong>Pending Queue:</strong> <span id="pendingCount">—</span></p>
+      <p><strong>Predicted Crowd:</strong> <span id="predCrowd">—</span></p>
+      <div id="notifications"></div>
+    </div>
+
+    <div class="card">
+      <h2>Book Darshan Slot</h2>
+      <form id="bookingForm">
+        <label>Name</label>
+        <input id="name" required>
+        <label>Phone</label>
+        <input id="phone" required>
+        <label>Party Size</label>
+        <input id="party" type="number" value="1" min="1">
+        <button type="submit">Get Token</button>
+      </form>
+      <div id="bookingResult"></div>
+    </div>
+
+    <div class="card">
+      <h2>Check Booking</h2>
+      <input id="lookupId" placeholder="Enter Booking ID">
+      <button id="lookupBtn">Check</button>
+      <div id="lookupResult"></div>
+    </div>
+
+  </div>
+
+  <script>
+    // 🔹 Mock API data (replace with real backend later)
+    let bookings = {};
+    let counter = 1;
+
+    async function loadStatus(){
+      document.getElementById("pendingCount").textContent = Object.keys(bookings).length;
+      document.getElementById("predCrowd").textContent = Math.floor(Math.random()*1000)+500;
+      const notifBox = document.getElementById("notifications");
+      notifBox.innerHTML = "";
+      let msgs = [
+        {type:"INFO", message:"Temple open till 9 PM"},
+        {type:"EMERGENCY", message:"Stay hydrated in long queues"},
+        {type:"INFO", message:"Next aarti at 7:30 PM"}
+      ];
+      msgs.forEach(n=>{
+        const div=document.createElement("div");
+        div.className="notif"+(n.type==="EMERGENCY"?" danger":"");
+        div.textContent=n.type+": "+n.message;
+        notifBox.appendChild(div);
+      });
+    }
+
+    document.getElementById("bookingForm").addEventListener("submit", ev=>{
+      ev.preventDefault();
+      const id="BK"+(counter++);
+      bookings[id]={
+        devoteeName:document.getElementById("name").value,
+        phone:document.getElementById("phone").value,
+        party:document.getElementById("party").value,
+        status:"CONFIRMED"
+      };
+      document.getElementById("bookingResult").textContent="Booking ID: "+id;
+      ev.target.reset();
+      loadStatus();
+    });
+
+    document.getElementById("lookupBtn").addEventListener("click",()=>{
+      const id=document.getElementById("lookupId").value.trim();
+      const res=bookings[id];
+      document.getElementById("lookupResult").textContent=res?`${res.devoteeName} — ${res.status}`:"Not found";
+    });
+
+    loadStatus();
+    setInterval(loadStatus,30000);
+
+    // 🔹 Inline Service Worker
+    if("serviceWorker" in navigator){
+      const swCode=`
+        self.addEventListener("install",e=>{
+          e.waitUntil(caches.open("crowd-cache").then(c=>c.addAll(["./"])))
+        });
+        self.addEventListener("fetch",e=>{
+          e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)))
+        });
+      `;
+      const blob=new Blob([swCode],{type:"text/javascript"});
+      navigator.serviceWorker.register(URL.createObjectURL(blob));
+    }
+  </script>
+</body>
+</html>
