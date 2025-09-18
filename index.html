@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Somnath Crowd Management — Frontend</title>
+  <style>
+    :root{
+      --accent:#0b5cff; --muted:#666; --card:#fff; --bg:#f6f8fb;
+      --danger:#d9534f;
+    }
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+    body{background:var(--bg);padding:16px;box-sizing:border-box;color:#0b2447}
+    .container{max-width:1100px;margin:0 auto;display:grid;gap:16px;grid-template-columns:1fr;align-items:start}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    h1{margin:0;font-size:1.125rem}
+    .grid{display:grid;gap:12px}
+    .cols{display:grid;grid-template-columns:1fr 360px;gap:12px}
+    .card{background:var(--card);padding:12px;border-radius:10px;box-shadow:0 6px 18px rgba(10,20,40,0.06)}
+    label{display:block;font-size:0.85rem;margin-bottom:6px;color:var(--muted)}
+    input,select,textarea,button{width:100%;padding:10px;border-radius:8px;border:1px solid #e0e6f0;font-size:0.95rem;box-sizing:border-box}
+    button{cursor:pointer;background:var(--accent);color:white;border:0}
+    small{color:var(--muted)}
+    .muted{color:var(--muted);font-size:0.9rem}
+    .row{display:flex;gap:8px;align-items:center}
+    .heatmap-list{display:flex;flex-direction:column;gap:8px}
+    .heatmap-item{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;background:#f8faff}
+    .notif{padding:8px;border-radius:8px;background:#fff8e6}
+    .danger{background:#ffecec;border-left:4px solid var(--danger)}
+    footer{font-size:0.85rem;color:var(--muted);text-align:center;padding:8px}
+    @media (max-width:900px){ .cols{grid-template-columns:1fr} }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Somnath Crowd Management — Frontend</h1>
+      <div class="muted">Mobile-first · Accessible · SSE live updates</div>
+    </header>
+
+    <div class="cols">
+      <main class="grid">
+        <!-- Status card -->
+        <section class="card" aria-live="polite" id="statusCard">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div><strong>Live Status</strong><div class="muted">Overview for devotees</div></div>
+            <div id="lastUpdated" class="muted">—</div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+            <div class="card" style="padding:8px;min-width:140px">
+              <div class="muted">Pending Queue</div>
+              <div id="pendingCount" style="font-size:1.4rem;font-weight:600">—</div>
+            </div>
+            <div class="card" style="padding:8px;min-width:140px">
+              <div class="muted">Predicted Crowd</div>
+              <div id="predCrowd" style="font-size:1.4rem;font-weight:600">—</div>
+            </div>
+          </div>
+
+          <div style="margin-top:12px">
+            <div class="muted">Recent notifications</div>
+            <div id="notifications" style="margin-top:8px;display:flex;flex-direction:column;gap:8px"></div>
+          </div>
+        </section>
+
+        <!-- Booking form -->
+        <section class="card" aria-labelledby="bookingTitle">
+          <h2 id="bookingTitle" style="margin-top:0;margin-bottom:8px">Virtual Queue / Darshan Booking</h2>
+          <form id="bookingForm" autocomplete="off" aria-describedby="bookingHelp">
+            <label for="name">Name</label>
+            <input id="name" name="name" required placeholder="Full name" />
+            <label for="phone">Phone</label>
+            <input id="phone" name="phone" required placeholder="Mobile number" inputmode="tel" />
+            <label for="party">Party size</label>
+            <input id="party" name="party" type="number" min="1" value="1" />
+            <div style="display:flex;gap:8px;margin-top:8px">
+              <button type="submit">Get Token</button>
+              <button type="button" id="mockBookingBtn" style="background:#6c757d">Mock (no backend)</button>
+            </div>
+            <small id="bookingHelp">You will receive a booking ID. Use it to check status.</small>
+          </form>
+
+          <div id="bookingResult" style="margin-top:12px"></div>
+        </section>
+
+        <!-- Heatmap & details -->
+        <section class="card" aria-labelledby="heatmapTitle">
+          <h3 id="heatmapTitle" style="margin-top:0">Area Density (Heatmap)</h3>
+          <div class="heatmap-list" id="heatmapList">Loading…</div>
+        </section>
+
+        <!-- Booking status lookup -->
+        <section class="card" aria-labelledby="lookupTitle">
+          <h3 id="lookupTitle" style="margin-top:0">Check Booking Status</h3>
+          <label for="lookupId">Booking ID</label>
+          <input id="lookupId" placeholder="Paste booking id" />
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button id="lookupBtn" type="button">Check</button>
+            <button id="clearLookup" type="button" style="background:#6c757d">Clear</button>
+          </div>
+          <div id="lookupResult" style="margin-top:12px"></div>
+        </section>
+      </main>
+
+      <!-- Right column: Admin / Quick tools -->
+      <aside class="grid" style="min-width:260px">
+        <section class="card" aria-labelledby="adminTitle">
+          <h3 id="adminTitle" style="margin-top:0">Admin (testing)</h3>
+          <div class="muted">Confirm next token (assign slot)</div>
+          <label for="slotTime">Slot time (ISO)</label>
+          <input id="slotTime" placeholder="2025-09-19T09:30:00" />
+          <button id="confirmNext">Confirm Next</button>
+
+          <hr style="margin:12px 0" />
+
+          <div class="muted">Update density</div>
+          <label for="areaId">Area ID</label>
+          <input id="areaId" placeholder="g1" />
+          <label for="density">Density (count)</label>
+          <input id="density" type="number" placeholder="e.g. 120" />
+          <button id="updateDensity">Update Heatmap</button>
+
+          <hr style="margin:12px 0" />
+
+          <div class="muted">Send Alert</div>
+          <label for="alertMsg">Message</label>
+          <input id="alertMsg" placeholder="Emergency: please evacuate..." />
+          <label for="alertType">Type</label>
+          <select id="alertType">
+            <option>EMERGENCY</option>
+            <option>WARNING</option>
+            <option>INFO</option>
+          </select>
+          <button id="sendAlert" style="background:var(--danger)">Send Alert</button>
+        </section>
+
+        <section class="card">
+          <h4 style="margin-top:0">Debug / Connectivity</h4>
+          <div class="muted">Backend base URL</div>
+          <div id="apiBase" class="muted">http://localhost:8080</div>
+          <div style="margin-top:8px">
+            <button id="reconnect">Reconnect SSE</button>
+            <button id="clearNotifs" style="background:#6c757d">Clear Notifications</button>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="muted card" style="margin-top:12px">Prototype frontend — connect this to the sample Spring Boot backend (localhost:8080). Accessible and mobile-friendly UI for Somnath crowd management.</footer>
+  </div>
+
+  <script>
+    // Change this if your backend is hosted elsewhere
+    const API_BASE = 'http://localhost:8080';
+    const statusEls = {
+      pending: document.getElementById('pendingCount'),
+      pred: document.getElementById('predCrowd'),
+      notes: document.getElementById('notifications'),
+      heatmap: document.getElementById('heatmapList'),
+      lastUpd: document.getElementById('lastUpdated')
+    };
+
+    // Utility: safe fetch with JSON
+    async function apiFetch(path, opts){
+      const res = await fetch(API_BASE + path, opts);
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(res.status + ' ' + text);
+      }
+      return res.json ? res.json() : res;
+    }
+
+    // Render notifications
+    function renderNotifications(notifs){
+      statusEls.notes.innerHTML = '';
+      if(!notifs || notifs.length===0){
+        statusEls.notes.innerHTML = '<div class="muted">No notifications</div>';
+        return;
+      }
+      notifs.slice().reverse().forEach(n=>{
+        const d = document.createElement('div');
+        d.className = 'notif' + (n.type==='EMERGENCY' ? ' danger' : '');
+        d.textContent = `${n.type || 'INFO'} — ${n.message} (${new Date(n.timestamp).toLocaleTimeString()})`;
+        statusEls.notes.appendChild(d);
+      });
+    }
+
+    // Render heatmap
+    function renderHeatmap(points){
+      statusEls.heatmap.innerHTML = '';
+      if(!points || points.length===0){
+        statusEls.heatmap.innerHTML = '<div class="muted">No area data</div>';
+        return;
+      }
+      points.forEach(p=>{
+        const el = document.createElement('div');
+        el.className = 'heatmap-item';
+        el.innerHTML = `<div><strong>${p.areaName}</strong><div class="muted">id: ${p.areaId}</div></div><div style="text-align:right"><div style="font-weight:700">${p.density}</div><div class="muted">people</div></div>`;
+        statusEls.heatmap.appendChild(el);
+      });
+    }
+
+    // Load initial status
+    async function loadStatus(){
+      try {
+        const s = await fetch(API_BASE + '/api/status').then(r=>r.json());
+        statusEls.pending.textContent = s.pendingQueue ?? '—';
+        statusEls.pred.textContent = s.predictedCrowd ?? '—';
+        renderNotifications(s.notifications ?? []);
+        statusEls.lastUpd.textContent = new Date().toLocaleTimeString();
+      } catch (e){
+        console.warn('Failed to load status', e);
+        statusEls.pending.textContent = '—';
+        statusEls.pred.textContent = '—';
+        statusEls.notes.innerHTML = '<div class="muted">Cannot reach backend</div>';
+      }
+    }
+
+    // Load heatmap
+    async function loadHeatmap(){
+      try {
+        const p = await fetch(API_BASE + '/api/heatmap').then(r=>r.json());
+        renderHeatmap(p || []);
+      } catch (e){
+        statusEls.heatmap.innerHTML = '<div class="muted">Cannot reach backend</div>';
+      }
+    }
+
+    // Booking form
+    document.getElementById('bookingForm').addEventListener('submit', async (ev)=>{
+      ev.preventDefault();
+      const name = document.getElementById('name').value.trim();
+      const phone = document.getElementById('phone').value.trim();
+      const partySize = parseInt(document.getElementById('party').value) || 1;
+      try {
+        const res = await fetch(API_BASE + '/api/book', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({name, phone, partySize})
+        }).then(r=>r.json());
+        document.getElementById('bookingResult').innerHTML = `<div class="card"><strong>Booking created</strong><div class="muted">ID: ${res.id}</div><div>Status: ${res.status}</div></div>`;
+      } catch (e){
+        document.getElementById('bookingResult').innerHTML = `<div class="card danger">Error creating booking: ${e.message}</div>`;
+      }
+    });
+
+    // Mock booking for demo without backend
+    document.getElementById('mockBookingBtn').addEventListener('click', ()=>{
+      const id = 'MOCK-' + Math.random().toString(36).slice(2,9).toUpperCase();
+      document.getElementById('bookingResult').innerHTML = `<div class="card"><strong>Mock Booking</strong><div class="muted">ID: ${id}</div><div>Status: PENDING</div></div>`;
+    });
+
+    // Lookup booking
+    document.getElementById('lookupBtn').addEventListener('click', async ()=>{
+      const id = document.getElementById('lookupId').value.trim();
+      const target = document.getElementById('lookupResult');
+      if(!id){ target.innerHTML = '<div class="muted">Enter booking id</div>'; return;}
+      try {
+        const res = await fetch(API_BASE + `/api/booking/${encodeURIComponent(id)}`).then(r=>{
+          if(!r.ok) throw new Error('Not found');
+          return r.json();
+        });
+        target.innerHTML = `<div class="card"><strong>${res.devoteeName}</strong><div class="muted">ID: ${res.id}</div><div>Status: ${res.status}</div><div>Slot: ${res.slotTime ?? 'Not assigned'}</div></div>`;
+      } catch(e){
+        target.innerHTML = `<div class="card danger">Error: ${e.message}</div>`;
+      }
+    });
+    document.getElementById('clearLookup').addEventListener('click', ()=>{ document.getElementById('lookupId').value=''; document.getElementById('lookupResult').innerHTML=''; });
+
+    // Admin actions
+    document.getElementById('confirmNext').addEventListener('click', async ()=>{
+      const slotTime = document.getElementById('slotTime').value.trim();
+      if(!slotTime){ alert('Enter slot time in ISO format'); return; }
+      try {
+        const res = await fetch(API_BASE + `/api/admin/confirm-next?slotTime=${encodeURIComponent(slotTime)}`, {method:'POST'});
+        const text = await res.text();
+        if (!res.ok) throw new Error(text);
+        alert('Success: ' + text);
+        await loadStatus();
+      } catch (e){ alert('Failed: ' + e.message); }
+    });
+
+    document.getElementById('updateDensity').addEventListener('click', async ()=>{
+      const areaId = document.getElementById('areaId').value.trim();
+      const density = document.getElementById('density').value.trim();
+      if(!areaId || !density){ alert('areaId and density required'); return; }
+      try {
+        const res = await fetch(API_BASE + `/api/admin/heatmap/${encodeURIComponent(areaId)}?density=${encodeURIComponent(density)}`, {method:'POST'});
+        const text = await res.text();
+        if(!res.ok) throw new Error(text);
+        alert('Updated: ' + text);
+        loadHeatmap(); loadStatus();
+      } catch(e){ alert('Failed: '+ e.message); }
+    });
+
+    document.getElementById('sendAlert').addEventListener('click', async ()=>{
+      const msg = document.getElementById('alertMsg').value.trim();
+      const type = document.getElementById('alertType').value;
+      if(!msg){ alert('Enter message'); return; }
+      try {
+        const res = await fetch(API_BASE + `/api/admin/alert?message=${encodeURIComponent(msg)}&type=${encodeURIComponent(type)}`, {method:'POST'});
+        const text = await res.text();
+        if(!res.ok) throw new Error(text);
+        alert('Alert sent');
+        loadStatus();
+      } catch(e){ alert('Failed: '+e.message); }
+    });
+
+    // SSE (EventSource) handling
+    let sse;
+    function connectSSE(){
+      if(sse) sse.close();
+      try {
+        sse = new EventSource(API_BASE + '/api/stream/updates');
+      } catch(e){
+        console.warn('SSE unsupported or cannot connect', e);
+        return;
+      }
+      sse.addEventListener('open', ()=> console.log('SSE opened'));
+      sse.addEventListener('error', (ev)=> {
+        console.warn('SSE error', ev);
+        statusEls.lastUpd.textContent = 'SSE disconnected';
+      });
+      sse.addEventListener('init', (ev)=>{
+        const data = ev.data && JSON.parse(ev.data);
+        if(data){
+          renderHeatmap(data.heatmap || []);
+          statusEls.pending.textContent = data.pending ?? '—';
+          statusEls.pred.textContent = data.predictedCrowd ?? '—';
+          statusEls.lastUpd.textContent = new Date().toLocaleTimeString();
+        }
+      });
+      sse.addEventListener('update', (ev)=>{
+        try {
+          const d = JSON.parse(ev.data);
+          // update intelligently depending on event shape
+          if(d.event==='newBooking') loadStatus();
+          else if(d.heatmap) renderHeatmap(d.heatmap);
+          else loadStatus();
+          statusEls.lastUpd.textContent = new Date().toLocaleTimeString();
+        } catch(e){
+          console.warn('Invalid SSE update', e, ev.data);
+        }
+      });
+    }
+
+    // reconnect button
+    document.getElementById('reconnect').addEventListener('click', ()=>{ connectSSE(); alert('SSE reconnect attempted'); });
+    document.getElementById('clearNotifs').addEventListener('click', ()=>{ statusEls.notes.innerHTML = '<div class="muted">Cleared</div>'; });
+
+    // initial load
+    loadStatus();
+    loadHeatmap();
+    connectSSE();
+
+    // periodic refresh as fallback (every 30s)
+    setInterval(()=>{ loadStatus(); loadHeatmap(); }, 30000);
+  </script>
+</body>
+</html>
